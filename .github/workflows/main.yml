@@ -1,0 +1,32 @@
+name: Build Felix Menu SO and UI DEX
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build libfelix.so
+        run: |
+          $ANDROID_NDK_LATEST_HOME/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk
+
+      - name: Compile Java UI to DEX
+        run: |
+          mkdir -p out_classes out_dex
+          ANDROID_JAR=$(find $ANDROID_HOME/platforms -name "android.jar" | sort -V | tail -n 1)
+          D8_TOOL=$(find $ANDROID_HOME/build-tools -name "d8" | sort -V | tail -n 1)
+          javac -source 1.8 -target 1.8 -cp "$ANDROID_JAR" -d out_classes FelixOverlay.java
+          "$D8_TOOL" --lib "$ANDROID_JAR" --output out_dex $(find out_classes -name "*.class")
+          cp out_dex/classes.dex libs/classes9.dex
+
+      - name: Upload Felix Menu Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Felix-Menu-Full-Pack
+          path: libs/
